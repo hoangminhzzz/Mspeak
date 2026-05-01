@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id               String               @id @default(cuid())
+  email            String               @unique
+  passwordHash     String
+  name             String
+  role             Role                 @default(USER)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  attempts         Attempt[]
+  summaryHistories FolderSummaryHistory[]
+  userFolders      UserFolder[]
+}
+
+model Folder {
+  id               String               @id @default(cuid())
+  name             String
+  description      String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  vocabItems       VocabItem[]
+  summaryHistories FolderSummaryHistory[]
+  userFolders      UserFolder[]
+}
+
+model UserFolder {
+  id        String   @id @default(cuid())
+  userId    String
+  folderId  String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder    Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, folderId])
+  @@index([userId, createdAt])
+}
+
+model VocabItem {
+  id              String    @id @default(cuid())
+  folderId        String
+  word            String
+  ipa             String?
+  meaning         String?
+  exampleSentence String?
+  locale          String    @default("en-GB")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  folder          Folder    @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  attempts        Attempt[]
+}
+
+model Attempt {
+  id              String    @id @default(cuid())
+  userId          String
+  vocabItemId     String
+  recognizedText  String?
+  score           Float?
+  accuracy        Float?
+  fluency         Float?
+  completeness    Float?
+  prosody         Float?
+  errorSummary    String?
+  rawResponseJson String?
+  createdAt       DateTime  @default(now())
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vocabItem       VocabItem @relation(fields: [vocabItemId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([vocabItemId, createdAt])
+}
+
+model FolderSummaryHistory {
+  id            String   @id @default(cuid())
+  userId        String
+  folderId      String
+  overall       Float?
+  accuracy      Float?
+  fluency       Float?
+  completeness  Float?
+  prosody       Float?
+  wordsFinished Int      @default(0)
+  totalWords    Int      @default(0)
+  detailsJson   String?
+  createdAt     DateTime @default(now())
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folder        Folder   @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([userId, folderId, createdAt])
+}
